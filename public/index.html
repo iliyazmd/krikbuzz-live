@@ -3,7 +3,7 @@
 <meta name="theme-color" content="#172554">
 <title>IND vs AUS Live | Krikbuzz</title>
 <link rel="manifest" href="/manifest.json">
-<script>if(localStorage.theme==='dark')document.documentElement.className='dark'</script>
+<script>if(localStorage.dataVersion!=='fresh1'){['myPred','predHistory','ballsCache','scorecardCache','token','userName'].forEach(k=>localStorage.removeItem(k));localStorage.lastSeq=0;localStorage.dataVersion='fresh1'}if(localStorage.theme==='dark')document.documentElement.className='dark'</script>
 <style>
 :root{--bg:#eef2ff;--card:#ffffff;--card2:#f4f6ff;--text:#111827;--muted:#4b5563;--line:#d7def2;--green:#172554;--green2:#2563eb;--gold:#ff7a18;--accent:#7c3aed}
 body.dark{--bg:#070b1a;--card:#111a33;--card2:#0b1226;--text:#f8fafc;--muted:#b6c2dc;--line:#2a3a63;--green:#172554;--green2:#3b82f6;--gold:#ff9f43;--accent:#a78bfa}
@@ -107,7 +107,6 @@ table{display:block;overflow-x:auto;white-space:nowrap}
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="ansPop" role="status" aria-live="polite"></div>
-
 <section class="card" id="authPanel" aria-label="Login or sign up">
 <button onclick="toggleAuth()" aria-label="Close login" style="width:auto;float:right;margin:0;padding:4px 10px">✕</button>
 <h2>Login / Sign Up</h2>
@@ -115,7 +114,6 @@ table{display:block;overflow-x:auto;white-space:nowrap}
 <label>Password<input id="pass" type="password" autocomplete="current-password"></label>
 <div class="row"><button onclick="signup()">Sign Up</button><button onclick="login()">Login</button></div>
 <p id="authmsg" role="status"></p></section>
-
 <section class="hero" id="hero"><div class="heroIn">
 <div class="series">IND Vs AUS, Demo T20 Live</div>
 <div class="scoreGrid">
@@ -139,7 +137,6 @@ if(b.length){const m=b[b.length-1];
 document.getElementById('batTeam').textContent=m.battingTeam;
 document.getElementById('bigScore').textContent=m.score+'-'+m.wickets;
 document.getElementById('bigOvers').textContent=m.overs}}catch(e){}</script>
-
 <main><div>
 <div id="p-live" class="panel active">
 <div class="targetBar" id="targetBar" style="display:none">
@@ -165,7 +162,6 @@ document.getElementById('bigOvers').textContent=m.overs}}catch(e){}</script>
 <p id="partner" class="muted"></p>
 <h3>Recent Overs</h3><div class="overs" id="recentOvers"></div>
 <div id="summary"></div></section></div>
-
 <div id="p-score" class="panel"><section class="card">
 <div class="filters">
 <button id="cardBtn1" class="active" onclick="setCardInn(1)">Innings 1 - IND</button>
@@ -180,7 +176,6 @@ document.getElementById('bigOvers').textContent=m.overs}}catch(e){}</script>
 <h2>Bowling</h2>
 <table><tr><th>Bowler</th><th>O</th><th>M</th><th>R</th><th>W</th><th>ER</th></tr>
 <tbody id="bowlCard"></tbody></table><div id="fall"></div></section></div>
-
 <div id="p-fan" class="panel"><section class="card">
 <h2>Predict the Next Over</h2><p id="predFor"></p>
 <p id="predUser" class="muted"></p>
@@ -195,20 +190,17 @@ document.getElementById('bigOvers').textContent=m.overs}}catch(e){}</script>
 <button onclick="predict()">Lock Prediction</button><p id="predmsg" role="status"></p>
 <div id="predHistory"></div>
 </section></div>
-
 <div id="p-board" class="panel"><section class="card">
 <h2>Leaderboard</h2>
 <p class="muted">Points update automatically after every over.</p>
 <div id="board"><div class="skel"></div><div class="skel"></div><p class="muted">Loading leaderboard...</p></div>
 </section></div>
-
 <div id="p-chat" class="panel"><section class="card">
 <h2>Fan Chat</h2><ul id="chat" aria-live="polite"><li>Loading messages...</li></ul>
 <label class="muted" for="chattext">Message</label>
 <input id="chattext" placeholder="Write a message..." onkeydown="if(event.key==='Enter')sendChat()">
 <button onclick="sendChat()">Send Message</button><p id="chatmsg" role="status"></p>
 <p class="muted">Maximum 5 messages per 10 seconds. Abusive messages are blocked.</p></section></div>
-
 <div id="p-ai" class="panel"><section class="card">
 <h2>AI Commentary</h2>
 <p class="muted">One line for every ball, generated only from the ball data. It never blocks the live feed.</p>
@@ -221,7 +213,6 @@ document.getElementById('bigOvers').textContent=m.overs}}catch(e){}</script>
 <button onclick="voiceAsk()">🎤 Voice Ask</button></div><p id="ans" role="status"></p>
 <p class="muted">Try: top scorer, target, score, last wicket, run rate, partnership, striker, bowler, overs left, last ball, summary</p>
 </section></div>
-
 <div id="p-info" class="panel"><section class="card"><h2>Match Info</h2>
 <table>
 <tr><td><b>Match</b></td><td>India vs Australia, Demo T20</td></tr>
@@ -273,7 +264,6 @@ document.getElementById('bigOvers').textContent=m.overs}}catch(e){}</script>
 </div></section></div>
 </div></main>
 <footer>Krikbuzz Live</footer>
-
 <script>
 let token=localStorage.token||'',lastSeq=+localStorage.lastSeq||0;
 let curOver=1,curInn=1,curMatch=1,filter='all',firstScore='';
@@ -286,8 +276,7 @@ isOffline=false;$('netBar').style.display='none';
 if($('status').textContent==='● OFFLINE')$('status').textContent='● LIVE'}
 function showOffline(){isOffline=true;
 $('netBar').style.background='#b91c1c';
-$('netText').textContent=
-'No internet connection • Showing last synced score'+(lastSync?' • Last synced '+lastSync:'');
+$('netText').textContent='No internet connection • Showing last synced score'+(lastSync?' • Last synced '+lastSync:'');
 $('netBar').style.display='flex';$('status').textContent='● OFFLINE'}
 function showReconnecting(){$('netBar').style.background='#d97706';
 $('netText').textContent='Reconnecting... score will update automatically';
@@ -371,13 +360,11 @@ return}
 if(filter==='all'){list=list.filter(b=>b.innings===curInn);
  if(!fullComm)list=list.filter(b=>b.over===curOver);
  list=list.slice(-300).reverse();
- $('feed').innerHTML=list.length?list.map(ballLi).join('')
- :'<li>No commentary yet</li>';return}
+ $('feed').innerHTML=list.length?list.map(ballLi).join(''):'<li>No commentary yet</li>';return}
 const inns=filter==='inn1'?[1]:filter==='inn2'?[2]:[1,2];
 let html='<div class="innGrid">';
 inns.forEach(inn=>{
-const innList=list.filter(b=>b.innings===inn&&
-(filter==='inn1'||filter==='inn2'||matchFilter(b))).slice(-300).reverse();
+const innList=list.filter(b=>b.innings===inn&&(filter==='inn1'||filter==='inn2'||matchFilter(b))).slice(-300).reverse();
 html+=`<div class="innCol"><div class="innHead">Innings ${inn} - ${inn===1?'IND':'AUS'}</div>`;
 html+=innList.length?innList.map(ballLi).join(''):'<li>No commentary yet</li>';
 html+='</div>'});

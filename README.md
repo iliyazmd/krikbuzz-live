@@ -29,8 +29,9 @@ to create and update matches.
 2. Create a `.env` file in the project root (see `.env.example`):
 
    PORT=3000
-   ADMIN_EMAIL=your-email@example.com
-   JWT_SECRET=change-this-to-a-long-random-secret
+   ADMIN_EMAIL=admin@example.com
+   ADMIN_PASSWORD=use-a-unique-password-of-at-least-8-characters
+   JWT_SECRET=use-a-long-random-secret
 
 3. Start the server:
 
@@ -43,8 +44,10 @@ to create and update matches.
 | Name | Description |
 | --- | --- |
 | PORT | Port the server listens on (default 3000) |
-| ADMIN_EMAIL | Email allowed to log in as admin |
+| ADMIN_EMAIL | Email for the seeded admin account |
+| ADMIN_PASSWORD | Password for the seeded admin; leave unset to disable admin login |
 | JWT_SECRET | Secret used to sign admin login tokens |
+| GROQ_API_KEY | Optional key for AI commentary, moderation, and open-ended match questions |
 
 ## Project Structure
 
@@ -57,16 +60,13 @@ to create and update matches.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for how the system works.
 
-## Test logins
+The demo fan account is `demo@krikbuzz.live` with password `demo1234`. Admin access is created only when both `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set. New signups always receive the fan role.
 
-Seeded automatically on first start (only if the demo account does not exist):
+## Deploy on Render
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Fan | demo@krikbuzz.live | demo1234 |
-| Admin | admin@krikbuzz.live | admin1234 |
+This repository includes a Render Blueprint in `render.yaml`. Create a Blueprint from the GitHub repository, enter `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD`, then deploy. Render generates `JWT_SECRET`.
 
-The admin email can be changed with the `ADMIN_EMAIL` environment variable. Change these passwords before any real production use.
+The free Render plan is suitable for a preview, but it can spin down when idle and its filesystem is temporary. Match history, accounts, predictions, and chat can reset after a restart. Use a paid service with a persistent disk or move storage to a managed database for a continuously running match with durable data.
 
 ## Feature status
 

@@ -20,10 +20,10 @@ KrikBuzz Live is a single Node.js service. Express serves the REST API and the s
 
 ## Auth
 
-- Passwords are hashed with `crypto.scryptSync`.
+- Passwords are hashed with `crypto.scryptSync` and per-password random salts.
 - Login returns a signed token: a base64url payload plus an HMAC-SHA256 signature using `JWT_SECRET`.
 - Protected routes verify the signature; admin routes additionally require the `admin` role.
-- On first start, demo fan and admin accounts are seeded if they do not exist.
+- The demo fan is seeded if missing. An admin is seeded only when both `ADMIN_EMAIL` and `ADMIN_PASSWORD` are configured. Public signups always receive the fan role.
 
 ## Configuration
 
@@ -31,11 +31,13 @@ KrikBuzz Live is a single Node.js service. Express serves the REST API and the s
 | --- | --- | --- |
 | `PORT` | HTTP port | `3000` |
 | `JWT_SECRET` | Token signing secret | Random per start (set this in production) |
-| `ADMIN_EMAIL` | Seeded admin email | `admin@krikbuzz.live` |
+| `ADMIN_EMAIL` | Seeded admin email | unset |
+| `ADMIN_PASSWORD` | Seeded admin password | unset |
 
 ## Trade-offs
 
 - A JSON file keeps setup zero-config, but it does not scale to multiple instances or heavy concurrent writes; a real database is the first upgrade.
+- Render's free service has an ephemeral filesystem and can spin down when idle; this is a preview deployment and data can reset on restart.
 - If `JWT_SECRET` is not set, tokens stop working on restart because a new random secret is generated.
 - The single-file backend is easy to review, but routes, auth, and storage would be split into modules as the app grows.
 ## Diagram

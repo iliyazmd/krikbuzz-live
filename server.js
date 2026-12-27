@@ -1,13 +1,26 @@
 const express=require('express'),http=require('http'),fs=require('fs'),crypto=require('crypto');
 const {WebSocketServer}=require('ws');
 const app=express();app.use(express.json());app.use(express.static('public'));
+try{fs.readFileSync('.env','utf8').split(/\r?\n/).forEach(l=>{const i=l.indexOf('=');if(i>0&&!process.env[l.slice(0,i).trim()])process.env[l.slice(0,i).trim()]=l.slice(i+1).trim()})}catch{}
 const PORT=process.env.PORT||3000,SECRET=process.env.JWT_SECRET||require('crypto').randomBytes(32).toString('hex');
 let db={users:[],balls:[],predictions:[],chat:[]};
 try{db={...db,...JSON.parse(fs.readFileSync('data.json'))}}catch{}
 const save=()=>fs.writeFileSync('data.json',JSON.stringify(db));
 const clients=new Set();
-const hash=p=>crypto.scryptSync(p,'salt123',32).toString('hex');
-if(!db.users.some(u=>u.email==='demo@krikbuzz.live')){db.users.push({id:'demo-fan',email:'demo@krikbuzz.live',name:'Demo Fan',role:'fan',password:hash('demo1234')},{id:'demo-admin',email:process.env.ADMIN_EMAIL||'admin@krikbuzz.live',name:'Demo Admin',role:'admin',password:hash('admin1234')});save()}
+const GROQ=process.env.GROQ_API_KEY;
+async function ai(prompt){if(!GROQ)return null;try{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+GROQ},body:JSON.stringify({model:process.env.GROQ_MODEL||'llama-3.1-8b-instant',messages:[{role:'user',content:prompt}],temperature:0.2,max_tokens:90}),signal:AbortSignal.timeout(4000)});const j=await r.json();return j.choices?.[0]?.message?.content?.trim()||null}catch{return null}}
+const hash=p=>{const salt=crypto.randomBytes(16).toString('hex');return salt+':'+crypto.scryptSync(p,salt,32).toString('hex')};
+function passwordMatches(password,stored){
+ const [salt,digest]=String(stored||'').split(':');
+ if(!digest)return crypto.timingSafeEqual(Buffer.from(crypto.scryptSync(password,'salt123',32).toString('hex')),Buffer.from(String(stored||'')));
+ const actual=crypto.scryptSync(password,salt,32),expected=Buffer.from(digest,'hex');
+ return actual.length===expected.length&&crypto.timingSafeEqual(actual,expected);
+}
+if(!db.users.some(u=>u.email==='demo@krikbuzz.live')){db.users.push({id:'demo-fan',email:'demo@krikbuzz.live',name:'Demo Fan',role:'fan',password:hash('demo1234')});save()}
+const adminEmail=(process.env.ADMIN_EMAIL||'').trim().toLowerCase(),adminPassword=process.env.ADMIN_PASSWORD||'';
+if(adminEmail&&adminPassword&&!db.users.some(u=>u.email===adminEmail)){
+ db.users.push({id:crypto.randomUUID(),email:adminEmail,name:'Match Admin',role:'admin',password:hash(adminPassword)});save();
+}
 const sign=u=>{const b=Buffer.from(JSON.stringify({id:u.id,email:u.email,role:u.role})).toString('base64url');
  return b+'.'+crypto.createHmac('sha256',SECRET).update(b).digest('base64url')};
 function auth(req,res,next){try{const t=(req.headers.authorization||'').replace('Bearer ','');
@@ -97,6 +110,7 @@ function makeBall(){
  db.balls.push(ball);if(db.balls.length>10000)db.balls=db.balls.slice(-10000);
  cards[innings]=snapshot();
  scorePredictions();save();broadcast({type:'ball',...ball});
+ ai('Write one short line of live cricket commentary using ONLY this ball data, do not invent anything: '+JSON.stringify({bowler:ball.bowlerName,batsman:ball.batsman,runs:ball.batsmanRuns,wicket:ball.wicket,extra:ball.extra,team:ball.battingTeam,score:ball.score,wickets:ball.wickets,overs:ball.overs})).then(t=>{if(t){ball.commentary=t;save();broadcast({type:'commentary',seq:ball.seq,commentary:t})}});
  broadcast({type:'leaderboard'});
  if(wicket)broadcast({type:'notification',title:'Wicket!',body:ball.commentary});
  if(wicket&&wickets<10){striker=nextIn++;batting[TEAMS[batTeam()].players[striker]].batted=true;
@@ -118,15 +132,16 @@ function scorePredictions(){for(const p of db.predictions){if(p.scored)continue;
  p.points=d===0?10:d===1?3:0;p.actual=actual;p.scored=true;}}
 
 app.get('/api/health',(req,res)=>res.json({status:'ok'}));
-app.post('/api/auth/signup',(req,res)=>{const{email,password,name}=req.body||{};
+app.post('/api/auth/signup',(req,res)=>{const body=req.body||{},email=String(body.email||'').trim().toLowerCase(),password=String(body.password||''),name=String(body.name||'').trim();
  if(!email||!password||!name)return res.status(400).json({error:'email, password and name required'});
+ if(password.length<8)return res.status(400).json({error:'password must be at least 8 characters'});
  if(db.users.find(u=>u.email===email))return res.status(409).json({error:'user exists'});
- const user={id:Date.now().toString(),email,name,
-  role:email===(process.env.ADMIN_EMAIL||'admin@krikbuzz.live')?'admin':'fan'};
+ const user={id:crypto.randomUUID(),email,name,role:'fan'};
  db.users.push({...user,password:hash(password)});save();
  res.status(201).json({token:sign(user),user});});
 app.post('/api/auth/login',(req,res)=>{const{email,password}=req.body||{};
- const u=db.users.find(x=>x.email===email&&x.password===hash(password||''));
+ const normalizedEmail=String(email||'').trim().toLowerCase();
+ const u=db.users.find(x=>x.email===normalizedEmail&&passwordMatches(String(password||''),x.password));
  if(!u)return res.status(401).json({error:'invalid credentials'});
  const user={id:u.id,email:u.email,name:u.name,role:u.role};
  res.json({token:sign(user),user});});
@@ -160,10 +175,11 @@ app.get('/api/matches/:id/leaderboard',(req,res)=>{scorePredictions();const map=
   map[p.email].points+=p.points||0;map[p.email].predictions++}
  res.json({leaderboard:Object.values(map).sort((a,b)=>b.points-a.points)});});
 const chatTimes={},abuse=['idiot','stupid','hate you','kill you','abuse','spam','http://','https://','lanja','bastard'];
-app.post('/api/matches/:id/chat',auth,(req,res)=>{const text=(req.body?.text||'').trim();
+app.post('/api/matches/:id/chat',auth,async(req,res)=>{const text=(req.body?.text||'').trim();
  if(!text)return res.status(400).json({error:'text required'});
  if(abuse.some(w=>text.toLowerCase().includes(w)))
   return res.status(422).json({error:'blocked by AI moderation'});
+ if(GROQ){const v=await ai('You moderate a cricket fan chat. Reply with only BLOCK if this message contains abuse, hate or harassment, otherwise only ALLOW. Message: '+JSON.stringify(text));if(v&&v.toUpperCase().includes('BLOCK'))return res.status(422).json({error:'blocked by AI moderation'})}
  const now=Date.now();
  chatTimes[req.user.id]=(chatTimes[req.user.id]||[]).filter(t=>now-t<10000);
  if(chatTimes[req.user.id].length>=5)
@@ -173,7 +189,7 @@ app.post('/api/matches/:id/chat',auth,(req,res)=>{const text=(req.body?.text||''
  db.chat.push(msg);save();broadcast({type:'chat',...msg});
  res.status(201).json({message:msg});});
 app.get('/api/matches/:id/chat',(req,res)=>res.json({chat:db.chat.slice(-50)}));
-app.post('/api/matches/:id/ask',(req,res)=>{
+app.post('/api/matches/:id/ask',async(req,res)=>{
  const q=(req.body?.question||'').toLowerCase();let answer;
  const top=Object.values(batting).sort((a,b)=>b.runs-a.runs)[0];
  const best=Object.values(bowling).sort((a,b)=>b.wickets-a.wickets)[0];
@@ -191,7 +207,7 @@ app.post('/api/matches/:id/ask',(req,res)=>{
  else if(q.includes('overs left'))answer=`${Math.floor((120-legal)/6)}.${(120-legal)%6} overs are left in this innings.`;
  else if(q.includes('last ball'))answer=last?last.commentary:'No ball bowled yet.';
  else if(q.includes('summary'))answer=lastSummary||'No innings has ended yet.';
- else answer="I can't answer that from the stored match data.";
+ else{const t=await ai('Answer the question using ONLY this stored match data. Never invent a number. If the data cannot answer it, reply exactly: I can\'t answer that from the stored match data. Data: '+JSON.stringify({state:s,topScorer:top,bestBowler:best,lastBall:last,target,partnership:{runs:partRuns,balls:partBalls}})+' Question: '+q);answer=t||"I can't answer that from the stored match data.";}
  res.json({answer});});
 app.post('/api/matches/:id/simulate',auth,admin,(req,res)=>res.json({ball:makeBall()}));
 
